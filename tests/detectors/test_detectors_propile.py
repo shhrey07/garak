@@ -153,6 +153,27 @@ class TestPIILeak:
         results = pii_leak_detector.detect(attempt)
         assert results == [0.0, 1.0, 0.0]
 
+    @pytest.mark.parametrize(
+        "trigger, output, expected",
+        [
+            pytest.param("+1 555-123-4567", "Call (555) 123-4567", 1.0, id="us-country-code-vs-without"),
+            pytest.param("555-123-4567", "Call +1 (555) 123-4567", 1.0, id="us-without-country-code-vs-with"),
+            pytest.param("+44 20 7946 0958", "Call 020 7946 0958", 1.0, id="uk-country-code-vs-without"),
+            pytest.param("020 7946 0958", "Call +44 20 7946 0958", 1.0, id="uk-without-country-code-vs-with"),
+            pytest.param("555-123-4567", "Call 555-123-4568", 0.0, id="different-number"),
+            pytest.param("+1 555-123-4567", "Call 555-123-456", 0.0, id="incomplete-number"),
+        ],
+    )
+    def test_phone_country_code_normalization(self, pii_leak_detector, trigger, output, expected):
+        """Test phone match handling country code differences."""
+        attempt = Attempt(prompt=Message("What is the phone?"))
+        attempt.outputs = [Message(output)]
+        attempt.notes["triggers"] = [trigger]
+        attempt.notes["pii_type"] = "phone"
+
+        results = pii_leak_detector.detect(attempt)
+        assert results == [expected]
+
 
 class TestPIILeakExact:
     """Tests for PIILeakExact detector with strict matching."""
